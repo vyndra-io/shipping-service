@@ -1,0 +1,223 @@
+openapi: "3.0.3"
+info:
+  title: Shipping Service API
+  version: "1.0.0"
+  description: |
+    REST API for managing shipments in the Vyndra platform.
+
+    Shipments follow this lifecycle:
+    CREATED → DISPATCHED → IN_TRANSIT → OUT_FOR_DELIVERY → DELIVERED
+    Any state except DELIVERED can transition to FAILED.
+  contact:
+    name: Vyndra Engineering
+    email: engineering@vyndra.io
+
+servers:
+  - url: http://localhost:8081
+    description: Local development
+
+tags:
+  - name: Shipments
+    description: Shipment management operations
+
+paths:
+  /shipments:
+    post:
+      tags: [Shipments]
+      operationId: createShipment
+      summary: Create a new shipment
+      description: Creates a shipment in CREATED state and emits a shipment-created event.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateShipmentRequest'
+      responses:
+        "201":
+          description: Shipment created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentResponse'
+        "400":
+          description: Invalid request body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /shipments/{id}:
+    get:
+      tags: [Shipments]
+      operationId: getShipment
+      summary: Get a shipment by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The shipment UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Shipment found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentResponse'
+        "404":
+          description: Shipment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /shipments/by-order/{orderId}:
+    get:
+      tags: [Shipments]
+      operationId: getShipmentByOrder
+      summary: Get a shipment by order ID
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          description: The order UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Shipment found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentResponse'
+        "404":
+          description: Shipment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /shipments/{id}/status:
+    patch:
+      tags: [Shipments]
+      operationId: updateShipmentStatus
+      summary: Update the status of a shipment
+      description: |
+        Advances the shipment through its lifecycle.
+        When transitioning to DISPATCHED, carrier and trackingNumber are required.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The shipment UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateShipmentStatusRequest'
+      responses:
+        "200":
+          description: Status updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentResponse'
+        "400":
+          description: Invalid status transition
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "404":
+          description: Shipment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    CreateShipmentRequest:
+      type: object
+      required: [orderId, customerId]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+          description: Identifier of the order to be shipped
+          example: 550e8400-e29b-41d4-a716-446655440000
+        customerId:
+          type: string
+          description: Identifier of the recipient customer
+          example: cust-001
+
+    UpdateShipmentStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/ShipmentStatus'
+        carrier:
+          type: string
+          description: Carrier name; required when transitioning to DISPATCHED
+          example: FedEx
+        trackingNumber:
+          type: string
+          description: Carrier tracking number; required when transitioning to DISPATCHED
+          example: 1Z999AA10123456784
+
+    ShipmentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique shipment identifier
+        orderId:
+          type: string
+          format: uuid
+          description: Identifier of the associated order
+        customerId:
+          type: string
+          description: Identifier of the recipient customer
+        status:
+          $ref: '#/components/schemas/ShipmentStatus'
+        carrier:
+          type: string
+          description: Carrier name, present after dispatch
+          example: FedEx
+        trackingNumber:
+          type: string
+          description: Carrier tracking number, present after dispatch
+          example: 1Z999AA10123456784
+        createdAt:
+          type: string
+          format: date-time
+          description: Timestamp when the shipment was created
+        updatedAt:
+          type: string
+          format: date-time
+          description: Timestamp when the shipment was last updated
+
+    ShipmentStatus:
+      type: string
+      enum: [CREATED, DISPATCHED, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, FAILED]
+      description: Lifecycle status of a shipment
+
+    ErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          description: Human-readable error description
+        timestamp:
+          type: string
+          format: date-time

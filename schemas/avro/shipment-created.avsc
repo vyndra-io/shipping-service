@@ -1,0 +1,38 @@
+{
+  "type": "record",
+  "name": "ShipmentCreatedEvent",
+  "namespace": "io.vyndra.shipping.event",
+  "doc": "Emitted when a new shipment is created for an order.",
+  "fields": [
+    {
+      "name": "shipmentId",
+      "type": "string",
+      "doc": "Unique identifier of the shipment."
+    },
+    {
+      "name": "orderId",
+      "type": "string",
+      "doc": "Identifier of the order this shipment fulfils."
+    },
+    {
+      "name": "customerId",
+      "type": "string",
+      "doc": "Identifier of the recipient customer."
+    },
+    {
+      "name": "status",
+      "type": {
+        "type": "enum",
+        "name": "ShipmentStatus",
+        "symbols": ["CREATED", "DISPATCHED", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED", "FAILED"]
+      },
+      "doc": "Initial status of the shipment."
+    },
+    {
+      "name": "createdAt",
+      "type": "long",
+      "logicalType": "timestamp-millis",
+      "doc": "Epoch milliseconds when the shipment was created."
+    }
+  ]
+}
